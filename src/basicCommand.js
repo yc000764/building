@@ -1,0 +1,1003 @@
+const fs = require('fs');
+const fsp = require('fs').promises
+const crypto = require('crypto');
+const { Vec3 } = require('vec3')
+const { once } = require('events')
+const containerOperation = require(`../lib/containerOperation`);
+const mcFallout = require(`../lib/mcFallout`);
+const pathfinder = require(`../lib/pathfinder`);
+const v = require('vec3');
+const sleep = (delay) => new Promise((resolve) => setTimeout(resolve, delay))
+var whetherPause = false, stop = false;
+let logger
+let mcData
+let bot_id
+let bot
+const basicCommand = {
+    cmd: [
+        {
+            name: "test",
+            identifier: [
+                "test"
+            ],
+            execute: cmd_test,
+            vaild: true,
+            longRunning: true,
+            permissionRequre: 0,
+        },
+        {
+            name: "task list",
+            identifier: [
+                "tl"
+            ],
+            execute: cmd_tasklist,
+            vaild: true,
+            longRunning: false,
+            permissionRequre: 0,
+        },
+        {
+            name: "interact",
+            identifier: [
+                "interact"
+            ],
+            execute: cmd_interact,
+            vaild: true,
+            longRunning: false,
+            permissionRequre: 0,
+        },
+        {
+            name: "click the window",
+            identifier: [
+                "click"
+            ],
+            execute: cmd_click,
+            vaild: true,
+            longRunning: false,
+            permissionRequre: 0,
+        },
+        {
+            name: "usagetree",
+            identifier: [
+                "help",
+                "?",
+                "usage"
+            ],
+            execute: cmd_help,
+            vaild: true,
+            longRunning: false,
+            permissionRequre: 0,
+        },
+        {
+            name: "ts",
+            identifier: [
+                "ts",
+                "server"
+            ],
+            execute: cmd_toServer,
+            vaild: true,
+            longRunning: true,
+            permissionRequre: 0,
+        },
+        {
+            name: "地鳴宣言",
+            identifier: [
+                "地鳴宣言",
+                "地鳴",
+                "rumbling",
+                "therumbling"
+            ],
+            execute: cmd_TheRumbling,
+            vaild: true,
+            longRunning: true,
+            permissionRequre: 0,
+        },
+        {
+            name: "顯示所有玩家",
+            identifier: [
+                "plist",
+            ],
+            execute: cmd_playerlist,
+            vaild: true,
+            longRunning: false,
+            permissionRequre: 0,
+        },
+        {
+            name: "Bot資訊查詢",
+            identifier: [
+                "info",
+                "i",
+                "stats"
+            ],
+            execute: cmd_info,
+            vaild: true,
+            longRunning: false,
+            permissionRequre: 0,
+        },
+        {
+            name: "Emerald Withdraw",
+            identifier: [
+                "payall",
+                "withdraw"
+            ],
+            execute: cmd_payall,
+            vaild: true,
+            longRunning: false,
+            permissionRequre: 0,
+        },
+        {
+            name: "Balance Query",
+            identifier: [
+                "balance",
+                "bal",
+                "money",
+                "emerald",
+                "coin"
+            ],
+            execute: cmd_balinfo,
+            vaild: true,
+            longRunning: false,
+            permissionRequre: 0,
+        },
+        {
+            name: "Experience query",
+            identifier: [
+                "xp",
+                "exp",
+                "experience",
+            ],
+            execute: cmd_expinfo,
+            vaild: true,
+            longRunning: false,
+            permissionRequre: 0,
+        },
+        {
+            name: "丟棄物品",
+            identifier: [
+                "throw",
+            ],
+            execute: cmd_throw,
+            vaild: true,
+            longRunning: true,
+            permissionRequre: 0,
+        },
+                {
+            name: "丟垃圾",
+            identifier: [
+                "qt",
+            ],
+            execute: cmd_qthrow,
+            vaild: true,
+            longRunning: true,
+            permissionRequre: 0,
+        },
+        {
+            name: "丟棄所有物品",
+            identifier: [
+                "throwall",
+            ],
+            execute: cmd_throwall,
+            vaild: true,
+            longRunning: false,
+            permissionRequre: 0,
+        },
+        {
+            name: "say",
+            identifier: [
+                "say",
+            ],
+            execute: cmd_say,
+            vaild: true,
+            longRunning: false,
+            permissionRequre: 0,
+        },
+        {
+            name: "warp",
+            identifier: [
+                "warp",
+                "/warp",
+            ],
+            execute: cmd_warp,
+            vaild: true,
+            longRunning: true,
+            permissionRequre: 0,
+        },
+        {
+            name: "tpc",
+            identifier: [
+                "tpc",
+            ],
+            execute: cmd_tpc,
+            vaild: true,
+            longRunning: true,
+            permissionRequre: 0,
+        },
+        {
+            name: "查詢玩家分流",
+            identifier: [
+                "find",
+                "findplayer",
+            ],
+            execute: cmd_findPlayer,
+            vaild: true,
+            longRunning: false,
+            permissionRequre: 0,
+        },
+        {
+            name: "統計 村民交易 分流",
+            identifier: [
+                "vtrank",
+                "vttop",
+                "emrank",
+                "emtop"
+            ],
+            execute: cmd_getTopRaidServers,
+            vaild: true,
+            longRunning: true,
+            permissionRequre: 0,
+        },
+        {
+            name: "goto",
+            identifier: [
+                "goto",
+            ],
+            execute: cmd_goto,
+            vaild: true,
+            longRunning: false,
+            permissionRequre: 0,
+        },
+        {
+            name: "Exit",
+            identifier: [
+                "exit",
+            ],
+            execute: cmd_exit,
+            vaild: true,
+            longRunning: false,
+            permissionRequre: 0,
+        },
+        {
+            name: "Check",
+            identifier: [
+                "check",
+                "Check",
+            ],
+            execute: cmd_check,
+            vaild: true,
+            longRunning: true,
+            permissionRequre: 0,
+        },
+    ],
+    async init(bott, user_id, lg) {
+        logger = lg
+        bot_id = user_id;
+        bot = bott
+        mcData = require('minecraft-data')(bot.version)
+    }
+}
+async function cmd_goto(task) {
+    let x = parseInt(task.content[1])
+    let y = parseInt(task.content[2])
+    let z = parseInt(task.content[3])
+    let target = new Vec3(x,y,z)
+    await pathfinder.astarfly(bot,target)
+}
+async function cmd_help(task) {
+    // —— 第一部分：列出所有分组命令 —— 
+    const groups = bot.taskManager.commands;
+    groups.forEach((group, gi) => {
+        const isLastGroup = gi === groups.length - 1;
+        const groupBranch = isLastGroup ? '└─' : '├─';
+        // 只打印 identifier，因为 group 没有 .name
+        console.log(`${groupBranch} ${group.identifier}`);
+
+        group.cmd.forEach((sub, si, arr) => {
+            const isLastSub = si === arr.length - 1;
+            // 如果是最后一组，就不再画后续分支
+            const subBranch = isLastGroup
+                ? (isLastSub ? '   └─' : '   ├─')
+                : (isLastSub ? '│  └─' : '│  ├─');
+            // 只有子命令有 .name，就在后面输出
+            console.log(`${subBranch} ${sub.identifier} — ${sub.name}`);
+        });
+    });
+
+    // —— 第二部分：列出 basicCommand —— 
+    const basic = bot.taskManager.basicCommand;
+    const basicBranch = '└─';
+    console.log(`${basicBranch} ${basic.identifier}`);  // basicCommand 本身只有 identifier
+
+    basic.cmd.forEach((cmd, i, arr) => {
+        const isLast = i === arr.length - 1;
+        const cmdBranch = isLast ? '   └─' : '   ├─';
+        console.log(`${cmdBranch} ${cmd.identifier} — ${cmd.name}`);
+    });
+
+
+
+
+    // mp ce
+    // for (let fc = 0; fc < bot.taskManager.commands.length; fc++) {
+    //     console.log(bot.taskManager.commands[fc].identifier)
+    //     //if (bot.taskManager.commands[fc].identifier.includes(args[0])) {
+    //     for (let cmd_index = 0; cmd_index < bot.taskManager.commands[fc].cmd.length; cmd_index++) {
+    //        // let args2 = args.slice(1, args.length)[0];
+    //         console.log(bot.taskManager.commands[fc].cmd[cmd_index].identifier)
+    //         // if (bot.taskManager.commands[fc].cmd[cmd_index].identifier.includes(args2)) {
+    //         //   //  result = bot.taskManager.commands[fc].cmd[cmd_index];
+    //         // }
+    //     }
+
+    // }
+    // //basic
+    // for (let cmd_index = 0; cmd_index < bot.taskManager.basicCommand.cmd.length; cmd_index++) {
+    //     console.log(bot.taskManager.basicCommand.cmd[cmd_index].identifier)
+    //     // if (basicCommand.cmd[cmd_index].identifier.includes(args[0])) {
+    //     //    // result = basicCommand.cmd[cmd_index];
+    //     // }
+    // }
+    // await notImplemented(task);
+}
+async function cmd_toServer(task) {
+    let ss = task.content[1]
+    if(!ss){
+        console.log("未輸入分流")
+    }
+    let s = 1
+    s = parseInt(ss)
+    await mcFallout.teleportServer(bot,s)
+}
+async function cmd_test(task) {
+
+}
+async function cmd_TheRumbling(task) {
+    let lang = task.content[1] ? task.content[1] : "ch";
+    let speech_cooldown = task.content[2] ? parseInt(task.content[2]) : 1000;
+    let speech_prefix = task.content[3] ? task.content[3] : '';
+    //https://inewsdb.com/%E5%8B%95%E6%BC%AB/%E5%9C%B0%E9%B3%B4%E5%AE%A3%E8%A8%80-%E7%BE%85%E9%A6%AC%E9%9F%B3/
+    const theRumbling_text = {
+        "ch": [
+            "致全體尤彌爾的子民",
+            "我是艾倫·耶格爾",
+            "通過始祖巨人之力",
+            "向全體尤彌爾的子民對話",
+            "帕拉迪島上",
+            "所有牆壁的硬質化都已解除",
+            "那其中埋藏的所有巨人",
+            "已經開始行動",
+            "我的目的是  保護生我養我的",
+            "帕拉迪島上的人民",
+            "但是，這個世界",
+            "都盼望著帕拉迪島上的人死絕",
+            "經歷漫長的歲月  不斷滋生的仇恨",
+            "不止針對這座島",
+            "在殺光所有尤彌爾的子民之前",
+            "不會斷絕",
+            "我無法接受那樣的願景",
+            "牆之巨人會把島外的一切",
+            "所有的土地踏平",
+            "直到所有的生靈",
+            "從這世上  驅逐殆盡"
+        ],
+        "jp": [
+            "すべてのユミルの民に告ぐ",
+            "オレの名はエレン・イェーガー",
+            "始祖の巨人の力を介し",
+            "すべてのユミルの民へ話しかけている",
+            "パラディ島にある",
+            "すべての壁の硬質化が解かれ",
+            "その中に埋められていた",
+            "すべての巨人は歩み始めた",
+            "オレの目的は   オレの生まれ育った",
+            "パラディ島の人々を  守ることにある",
+            "しかし、世界は",
+            "パラディ島の人々が  死滅することを望み",
+            "永い時間をかけ  膨れ上がった憎悪は",
+            "この島のみならず",
+            "すべてのユミルの民が　殺され尽くすまで",
+            "止まらないだろう",
+            "オレはその望みを拒む",
+            "壁の巨人はこの島の外にある",
+            "すべての地表を踏み鳴らす",
+            "そこにある命を",
+            "この世から　駆逐するまで",
+        ]
+    }
+    if (theRumbling_text[lang] != undefined) {
+        for (let l = 0; l < theRumbling_text[lang].length; l++) {
+            bot.chat(speech_prefix + theRumbling_text[lang][l])
+            await sleep(speech_cooldown);
+        }
+    } else {
+        taskreply(task, `lang ${lang} not implemented`)
+    }
+}
+async function cmd_playerlist(task) {
+    let result = await bot.tabComplete('/tpa ')
+    let plist = result.map((json) => json.match)
+    plist.sort();
+    console.log(plist)
+}
+async function cmd_payall(task) {
+    switch (task.source) {
+        case 'minecraft-dm':
+            bot.chat(`/pay ${task.minecraftUser} ${bot.botinfo.balance}`);
+            logger(true, "INFO", process.argv[2], `${task.minecraftUser} withdraw ${bot.botinfo.balance}`)
+            break;
+        default:
+            console.log("限定使用私訊")
+            break;
+    }
+}
+async function cmd_info(task) {
+    // await containerOperation.updateInventory(bot)
+    let binfo = "";
+    let currentPostion = bot.entity.position;
+    let expLevel = bot.experience.level
+    let expPoint = bot.experience.points
+    let expProgress = Math.round(bot.experience.progress * 1000) / 10;
+    let inv = bot.inventory;
+    switch (task.source) {
+        case 'minecraft-dm':
+            bot.chat(`/m ${task.minecraftUser} &b分流 &7${bot.botinfo.server}&r|&b座標 &7${currentPostion}&r|&a綠 &7${bot.botinfo.balance}&r|&6村 &7${bot.botinfo.coin}`);
+            break;
+        case 'console':
+            //binfo+=(`\x1b[96m[\x1b[0m-----\x1b[36mBOT資訊\x1b[0m-----\x1b[96m]\x1b[0m\n`)
+            binfo += (`\x1b[96m分流 \x1b[0m${bot.botinfo.server} \x1b[96m座標 \x1b[0m${currentPostion}\x1b[0m\n`)
+            binfo += (`\x1b[96m綠 \x1b[0m${bot.botinfo.balance} \x1b[96m村 \x1b[0m${bot.botinfo.coin}\x1b[0m\n`)
+            binfo += (`\x1b[96mLevel \x1b[0m${expLevel} \x1b[96mPoint \x1b[0m${expPoint} \x1b[96mProgress \x1b[0m${expProgress}%\x1b[0m\n`)
+            binfo += (`\x1b[96m裝備欄 \x1b[0m\n`)
+            for (let i = 5; i <= 8; i++) {
+                displaySlot(inv.slots[i])
+            }
+            binfo += (`\x1b[96m物品欄(${bot.inventory.inventoryEnd - 9}-${bot.inventory.inventoryEnd - 1})\x1b[92m quickbar - ${bot.quickBarSlot + 36}(${bot.quickBarSlot})\x1b[0m\n`)
+            for (let i = 36; i <= 45; i++) {	//45 offhand
+                displaySlot(inv.slots[i])
+            }
+            binfo += (`\x1b[96m背包(${bot.inventory.inventoryStart}-${bot.inventory.inventoryEnd - 10})\x1b[0m\n`)
+            for (let i = 9; i <= 35; i++) {	//45 offhand
+                displaySlot(inv.slots[i])
+            }
+            //binfo+=(`\x1b[96m[\x1b[0m---------------\x1b[96m]\x1b[0m`)
+            logger(false, "INFO", process.argv[2], `BOT信息如下\n${binfo.slice(0, -1)}`)
+            break;
+        case 'discord':
+            console.log(`Discord Reply not implemented`);
+            break;
+        default:
+            break;
+    }
+    function displaySlot(item) {
+        if (item != null) {
+            let logString = `${(item.slot - 36 == bot.quickBarSlot) ? '\x1b[33mslot:\x1b[0m' : 'slot:'} ${(item.slot).toString().padEnd(2, ' ')} ${(item.name).padEnd(18, ' ')} `;
+            //console.log(item.nbt.value.Damage.value)
+            let itemTemplate = mcData.items[item.type]
+            if (itemTemplate.stackSize != 1) {
+                logString += `x \x1b[33m${item.count}\x1b[0m `
+            } else logString += `\x1b[33m${''.padEnd(4, ' ')}\x1b[0m `
+            if (itemTemplate.enchantCategories != undefined && itemTemplate.enchantCategories.includes('breakable') && item.durabilityUsed != null) {
+                let damagePercentage = Math.round((itemTemplate.maxDurability - item.durabilityUsed) * 1000 / itemTemplate.maxDurability) / 10;
+                if (damagePercentage > 95) logString += `\x1b[32m${damagePercentage}%\x1b[0m `
+                else if (damagePercentage > 50) logString += `\x1b[33m${damagePercentage}%\x1b[0m `
+                else logString += `\x1b[31m${damagePercentage}%\x1b[0m `
+            }
+            //console.log(logString)
+            binfo += logString + '\n';
+        }
+    }
+}
+async function cmd_balinfo(task) {
+    switch (task.source) {
+        case 'minecraft-dm':
+            bot.chat(`/m ${task.minecraftUser} &b綠&r: &6${bot.botinfo.balance}&r, &b村&r: &6${bot.botinfo.coin}`);
+            break;
+        case 'console':
+            logger(false, "INFO", process.argv[2], `\x1b[96m綠 \x1b[37m${bot.botinfo.balance} \x1b[96m村 \x1b[37m${bot.botinfo.coin}\x1b[0m`)
+            break;
+        case 'discord':
+            console.log(`Discord Reply not implemented`);
+            break;
+        default:
+            break;
+    }
+
+}
+async function cmd_expinfo(task) {
+    //console.log(bot.experience)
+    let expLevel = bot.experience.level
+    let expPoint = bot.experience.points
+    let expProgress = Math.round(bot.experience.progress * 1000) / 10;
+    switch (task.source) {
+        case 'minecraft-dm':
+            bot.chat(`/m ${task.minecraftUser} &b等級&r: &6${expLevel}&r, &b總經驗值&r: &6${expPoint}&r, &b當前進度&r: &6${expProgress}%`);
+            break;
+        case 'console':
+            logger(false, "INFO", process.argv[2], `\x1b[96mLevel \x1b[37m${expLevel} \x1b[96mPoint \x1b[37m${expPoint} \x1b[96mProgress \x1b[37m${expProgress}%\x1b[0m`)
+            break;
+        case 'discord':
+            console.log(`Discord Reply not implemented`);
+            break;
+        default:
+            break;
+    }
+
+}
+async function cmd_tasklist(task) {
+    console.log(bot.taskManager.tasks)
+}
+async function cmd_throw(task) {
+    let targetIndexs = task.content.slice(1).map((str) => parseInt(str))
+    if (targetIndexs.length == 0) {
+        await taskreply(task, "請指定slot 或 使用throwall", "請指定slot 或 使用throwall", null)
+        return
+    }
+    for (let i = 0; i < targetIndexs.length; i++) {
+        await containerOperation.throw_slot(bot,targetIndexs[i])
+    }
+}
+async function cmd_qthrow(task) {
+    let throw_whitelist = ["netherite_shovel","netherite_pickaxe","netherite_axe","netherite_sword","netherite_hoe","fishing_rod"]
+    for (let i = 9; i <= 45; i++) {
+        c = bot.inventory.slots[i]
+        if(c && !throw_whitelist.includes(bot.inventory.slots[i].name)) await containerOperation.throw_slot(bot,i)
+    }
+}
+async function cmd_throwall(task) {
+    for (let i = 9; i <= 45; i++) {
+    await containerOperation.throw_slot(bot,i)
+    }
+}
+async function cmd_exit(task) {
+    process.send({ type: 'setStatus', value: 0 })
+    await bot.gkill(0)
+}
+async function cmd_check(task) {
+    const c = task.content;
+    const hasNoArgs = !c || c.length <= 1;
+    const globalDir = `${process.cwd()}/config/global`;
+    let checkCfgPath = `${globalDir}/check.json`;
+    if (!fs.existsSync(checkCfgPath)) checkCfgPath = `${globalDir}/check_Verify_Example.json`;
+
+    if (hasNoArgs) {
+        if (fs.existsSync(checkCfgPath)) {
+            let checkCfg;
+            try {
+                checkCfg = JSON.parse(await fsp.readFile(checkCfgPath, 'utf8'));
+            } catch (_) {
+                checkCfg = null;
+            }
+            const stationWarp = checkCfg && (checkCfg.stationWarp != null && checkCfg.stationWarp !== '');
+            const coordinates = checkCfg && Array.isArray(checkCfg.Coordinates) && checkCfg.Coordinates.length > 0;
+            if (stationWarp && coordinates) {
+                let stationFile = (checkCfg.stationFile != null && checkCfg.stationFile !== '') ? checkCfg.stationFile : 'mpStation_Example.json';
+                const stationPath = `${globalDir}/${stationFile}`;
+                const existingRecordedCoords = new Set();
+                if (fs.existsSync(stationPath)) {
+                    try {
+                        const stationConfig = JSON.parse(await fsp.readFile(stationPath, 'utf8'));
+                        if (Array.isArray(stationConfig.materials)) {
+                            stationConfig.materials.forEach(m => {
+                                if (Array.isArray(m[1])) existingRecordedCoords.add(`${m[1][0]},${m[1][1]},${m[1][2]}`);
+                            });
+                        }
+                    } catch (_) {}
+                }
+                const dirDelta = { N: [0, 0, -1], S: [0, 0, 1], E: [1, 0, 0], W: [-1, 0, 0] };
+                const toVerify = [];
+                for (let i = 0; i < checkCfg.Coordinates.length; i++) {
+                    const raw = String(checkCfg.Coordinates[i]).replace(/^\[|\]$/g, '').trim().split(/\s+/);
+                    if (raw.length < 5) continue;
+                    const startX = parseInt(raw[0], 10), startY = parseInt(raw[1], 10), startZ = parseInt(raw[2], 10);
+                    const direction = (raw[3] || 'N').toUpperCase();
+                    const count = parseInt(raw[4], 10) || 1;
+                    const delta = dirDelta[direction] || dirDelta['N'];
+                    for (let j = 0; j < count; j++) {
+                        const px = startX + j * delta[0], py = startY + j * delta[1], pz = startZ + j * delta[2];
+                        if (existingRecordedCoords.has(`${px},${py},${pz}`)) continue;
+                        toVerify.push({ i, px, py, pz, direction });
+                    }
+                }
+                if (toVerify.length === 0) return;
+                logger(true, 'INFO', process.argv[2], `Check 驗證檔模式: 先傳送 ${checkCfg.stationWarp}，待驗證 ${toVerify.length} 格`);
+                await mcFallout.warp(bot, checkCfg.stationWarp);
+                await sleep(2500);
+                let stationConfig = null;
+                try {
+                    stationConfig = JSON.parse(await fsp.readFile(stationPath, 'utf8'));
+                    if (!stationConfig.materials) stationConfig.materials = [];
+                } catch (_) {
+                    stationConfig = { materials: [] };
+                }
+                const repeatCheck = checkCfg.repeatCheck !== false && checkCfg.RepeatCheck !== false;
+                let totalNew = 0;
+                for (const { px, py, pz, direction } of toVerify) {
+                    const subTask = { ...task, content: ['Check', String(px), String(py), String(pz), direction, '1'], deferWrite: true, stationConfig, stationPath, repeatCheck };
+                    const ret = await cmd_check_scan(subTask);
+                    if (ret && ret.stationConfig) stationConfig = ret.stationConfig;
+                    if (ret && ret.results && ret.results.length) totalNew += ret.results.length;
+                }
+                stationConfig.materials.sort((a, b) => {
+                    const ax = (Array.isArray(a[1]) ? a[1][0] : 0), ay = (Array.isArray(a[1]) ? a[1][1] : 0), az = (Array.isArray(a[1]) ? a[1][2] : 0);
+                    const bx = (Array.isArray(b[1]) ? b[1][0] : 0), by = (Array.isArray(b[1]) ? b[1][1] : 0), bz = (Array.isArray(b[1]) ? b[1][2] : 0);
+                    if (ax !== bx) return ax - bx;
+                    if (ay !== by) return ay - by;
+                    return az - bz;
+                });
+                const oneLinerCoords = JSON.stringify(stationConfig, null, '\t')
+                    .replace(/\[\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*"([^"]*)"\s*,\s*"([^"]*)"\s*\]/g, '[$1,$2,$3,"$4","$5"]')
+                    .replace(/\[\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*\]/g, '[$1,$2,$3]')
+                    .replace(/\n\t\t\[\n\t\t\t"([^"]+)",\n\t\t\t(\[-?\d+,-?\d+,-?\d+,"[^"]*","[^"]*"\])\n\t\t\](,?)/g, '\n\t\t["$1",$2]$3');
+                await fsp.writeFile(stationPath, oneLinerCoords, 'utf8');
+                if (totalNew > 0) logger(true, 'INFO', process.argv[2], `Check 掃描完成，寫入 ${stationPath}，新增 ${totalNew} 筆`);
+                logger(true, 'INFO', process.argv[2], 'Check 驗證檔流程執行完畢');
+                return;
+            }
+        }
+        console.log('用法: .Check 無參數時需有 config/global/check.json（可複製 check_Verify_Example.json）並填寫 stationWarp 與 Coordinates');
+        return;
+    }
+
+    const sub = (c[1] || '').toLowerCase();
+    if (sub === 'goto') return cmd_check_goto(task);
+    return cmd_check_scan(task);
+}
+async function cmd_check_goto(task) {
+    const c = task.content;
+    const x = parseInt(c[2], 10), y = parseInt(c[3], 10), z = parseInt(c[4], 10);
+    const offsetType = (c[5] || 'N').toLowerCase();
+    if (Number.isNaN(x) || Number.isNaN(y) || Number.isNaN(z)) {
+        console.log('用法: .Check goto <X> <Y> <Z> <offsetType>');
+        return;
+    }
+    const globalDir = `${process.cwd()}/config/global`;
+    const checkCfgPath = `${globalDir}/check.json`;
+    let stationFile = 'mpStation_Example.json';
+    if (fs.existsSync(checkCfgPath)) {
+        try {
+            const checkCfg = JSON.parse(await fsp.readFile(checkCfgPath, 'utf8'));
+            if (checkCfg.stationFile) stationFile = checkCfg.stationFile;
+        } catch (_) {}
+    }
+    const stationPath = `${globalDir}/${stationFile}`;
+    if (!fs.existsSync(stationPath)) {
+        console.log(`找不到材料站配置: ${stationPath}`);
+        return;
+    }
+    let stationConfig;
+    try {
+        stationConfig = JSON.parse(await fsp.readFile(stationPath, 'utf8'));
+    } catch (e) {
+        console.log('讀取材料站配置失敗:', e.message);
+        return;
+    }
+    const materials = stationConfig.materials || [];
+    const coordKey = [x, y, z].join(',');
+    let entry = null;
+    for (let i = 0; i < materials.length; i++) {
+        const arr = materials[i][1];
+        if (Array.isArray(arr) && arr[0] === x && arr[1] === y && arr[2] === z) {
+            entry = materials[i];
+            break;
+        }
+    }
+    if (!entry) {
+        console.log(`未在配置中找到座標 (${x}, ${y}, ${z})`);
+        return;
+    }
+    const standKey = entry[1][3];
+    const offsetMap = stationConfig.offset || {
+        N: [0, 1, -3], S: [0, 1, 3], W: [-3, 1, 0], E: [3, 1, 0],
+        bN: [0, 1, -2], bS: [0, 1, 2], bW: [-2, 1, 0], bE: [2, 1, 0],
+        a: [0, 1, -3], b: [0, 1, 3], c: [-3, 1, 0], d: [3, 1, 0],
+    };
+    const key = { a: 'N', b: 'S', c: 'W', d: 'E' }[offsetType] || offsetType.toUpperCase();
+    let offset = offsetMap[offsetType] || offsetMap[standKey] || offsetMap[key] || offsetMap['N'];
+    const boxPos = v(entry[1][0], entry[1][1], entry[1][2]);
+    const standPos = boxPos.offset(offset[0], offset[1], offset[2]);
+    const target = new Vec3(standPos.x, standPos.y - 6, standPos.z);
+    logger(true, 'INFO', process.argv[2], `Check goto (${x},${y},${z}) offsetType=${offsetType} -> ${target}`);
+    await pathfinder.astarfly(bot, target, null, null, null, true);
+}
+async function cmd_check_scan(task) {
+    const c = task.content;
+    const isScan = (c[1] || '').toLowerCase() === 'scan';
+    const startIdx = isScan ? 2 : 1;
+    const startX = parseInt(c[startIdx], 10), startY = parseInt(c[startIdx + 1], 10), startZ = parseInt(c[startIdx + 2], 10);
+    const direction = (c[startIdx + 3] || 'N').toUpperCase();
+    const count = parseInt(c[startIdx + 4], 10) || 1;
+    if (Number.isNaN(startX) || Number.isNaN(startY) || Number.isNaN(startZ)) {
+        console.log('用法: .Check [scan] <startX> <startY> <startZ> <N|S|E|W> <count>');
+        return;
+    }
+    const deferWrite = task.deferWrite === true;
+    const globalDir = `${process.cwd()}/config/global`;
+    if (!fs.existsSync(globalDir)) fs.mkdirSync(globalDir, { recursive: true });
+    const checkCfgPath = `${globalDir}/check.json`;
+    let stationFile = 'mpStation_Example.json';
+    let repeatCheck = true;
+    let stationPath;
+    let stationConfig;
+    if (deferWrite && task.stationConfig != null && task.stationPath) {
+        stationConfig = task.stationConfig;
+        stationPath = task.stationPath;
+        repeatCheck = task.repeatCheck !== false;
+    } else {
+        if (fs.existsSync(checkCfgPath)) {
+            try {
+                const checkCfg = JSON.parse(await fsp.readFile(checkCfgPath, 'utf8'));
+                if (checkCfg.stationFile) stationFile = checkCfg.stationFile;
+                if (checkCfg.repeatCheck === false || checkCfg.RepeatCheck === false) repeatCheck = false;
+            } catch (_) {}
+        }
+        stationPath = `${globalDir}/${stationFile}`;
+        stationConfig = { stationName: 'Scanned', stationWarp: '', stationServer: 1, offset: { N: [0,1,-3], S: [0,1,3], W: [-3,1,0], E: [3,1,0], bN: [0,1,-2], bS: [0,1,2], bW: [-2,1,0], bE: [2,1,0] }, materials: [] };
+        if (fs.existsSync(stationPath)) {
+            try {
+                stationConfig = JSON.parse(await fsp.readFile(stationPath, 'utf8'));
+                if (!stationConfig.materials) stationConfig.materials = [];
+                if (!stationConfig.offset) stationConfig.offset = { N: [0,1,-3], S: [0,1,3], W: [-3,1,0], E: [3,1,0], bN: [0,1,-2], bS: [0,1,2], bW: [-2,1,0], bE: [2,1,0] };
+            } catch (e) {
+                console.log('讀取材料站配置失敗:', e.message);
+                return;
+            }
+        }
+    }
+    const dirDelta = { N: [0,0,-1], S: [0,0,1], E: [1,0,0], W: [-1,0,0] };
+    const delta = dirDelta[direction] || dirDelta['N'];
+    const containerTypes = ['chest', 'barrel', 'shulker_box', 'hopper', 'dropper', 'trapped_chest'];
+    const existingCoords = new Set();
+    if (!repeatCheck && Array.isArray(stationConfig.materials)) {
+        stationConfig.materials.forEach(m => {
+            if (Array.isArray(m[1])) existingCoords.add(`${m[1][0]},${m[1][1]},${m[1][2]}`);
+        });
+    }
+    const results = [];
+    let detectedDir = null;
+    const isButton = (b) => b && (b.name === 'stone_button' || b.name === 'oak_button' || b.name === 'polished_blackstone_button' || b.name.includes('button'));
+    const dirPriority = ['N', 'S', 'W', 'E'];
+    const dirOffsets = { N: [], S: [], W: [], E: [] };
+    for (let dx = -2; dx <= 2; dx++) {
+        for (let dy = -2; dy <= 2; dy++) {
+            for (let dz = -2; dz <= 2; dz++) {
+                if (dx === 0 && dy === 0 && dz === 0) continue;
+                const ax = Math.abs(dx), az = Math.abs(dz);
+                let k = null;
+                if (az >= ax) k = dz < 0 ? 'N' : 'S';
+                else k = dx < 0 ? 'W' : 'E';
+                dirOffsets[k].push([dx, dy, dz]);
+            }
+        }
+    }
+    for (let i = 0; i < count; i++) {
+        const bx = startX + delta[0] * i, by = startY + delta[1] * i, bz = startZ + delta[2] * i;
+        const pos = new Vec3(bx, by, bz);
+        const block = bot.blockAt(pos);
+        if (!block || !containerTypes.includes(block.name)) continue;
+        const coordKey = `${bx},${by},${bz}`;
+        if (!repeatCheck && existingCoords.has(coordKey)) continue;
+        const flyTarget = new Vec3(bx, by - 6, bz);
+        await pathfinder.astarfly(bot, flyTarget, null, null, null, true);
+        let baseOffsetKey, baseBtnKey;
+        if (detectedDir === null) {
+            await sleep(500);
+            baseOffsetKey = 'N';
+            baseBtnKey = 'bN';
+            dirPriorityLoop: for (const k of dirPriority) {
+                for (const [dx, dy, dz] of dirOffsets[k]) {
+                    const b = bot.blockAt(pos.offset(dx, dy, dz));
+                    if (isButton(b)) {
+                        baseOffsetKey = k;
+                        baseBtnKey = 'b' + k;
+                        if (!deferWrite) logger(true, 'INFO', process.argv[2], `按鈕偵測: ${baseOffsetKey} (${bx},${by},${bz})`);
+                        break dirPriorityLoop;
+                    }
+                }
+            }
+            detectedDir = { baseOffsetKey, baseBtnKey };
+        } else {
+            baseOffsetKey = detectedDir.baseOffsetKey;
+            baseBtnKey = detectedDir.baseBtnKey;
+        }
+        await sleep(200);
+        const container = await containerOperation.openContainerWithTimeout(bot, pos, 3000);
+        if (!container) {
+            logger(true, 'WARN', process.argv[2], `無法開啟容器 (${bx},${by},${bz})`);
+            continue;
+        }
+        let itemName = null;
+        for (let s = 0; s < (container.inventoryStart || 27); s++) {
+            const slot = container.slots[s];
+            if (slot && slot.name && slot.name !== 'air') {
+                const itemId = slot.type;
+                const nameItem = mcData.items[itemId];
+                itemName = (nameItem && nameItem.name) ? nameItem.name : 'UNKNOWN_ITEM_ID';
+                break;
+            }
+        }
+        try { await container.close(); } catch (_) {}
+        if (!itemName) continue;
+        results.push([itemName, [bx, by, bz, baseOffsetKey, baseBtnKey]]);
+        existingCoords.add(coordKey);
+        if (!deferWrite) logger(true, 'INFO', process.argv[2], `掃描 (${bx},${by},${bz}) -> ${itemName}`);
+    }
+    const merged = repeatCheck
+        ? (stationConfig.materials || []).filter(m => {
+            const key = Array.isArray(m[1]) ? `${m[1][0]},${m[1][1]},${m[1][2]}` : '';
+            return !results.some(r => `${r[1][0]},${r[1][1]},${r[1][2]}` === key);
+        })
+        : (stationConfig.materials || []);
+    stationConfig.materials = merged.concat(results);
+    stationConfig.materials.sort((a, b) => {
+        const ax = (Array.isArray(a[1]) ? a[1][0] : 0), ay = (Array.isArray(a[1]) ? a[1][1] : 0), az = (Array.isArray(a[1]) ? a[1][2] : 0);
+        const bx = (Array.isArray(b[1]) ? b[1][0] : 0), by = (Array.isArray(b[1]) ? b[1][1] : 0), bz = (Array.isArray(b[1]) ? b[1][2] : 0);
+        if (ax !== bx) return ax - bx;
+        if (ay !== by) return ay - by;
+        return az - bz;
+    });
+    if (deferWrite) return { results, stationConfig, stationPath };
+    const out = JSON.stringify(stationConfig, null, '\t');
+    const oneLinerCoords = out
+        .replace(/\[\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*"([^"]*)"\s*,\s*"([^"]*)"\s*\]/g, '[$1,$2,$3,"$4","$5"]')
+        .replace(/\[\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*\]/g, '[$1,$2,$3]')
+        .replace(/\n\t\t\[\n\t\t\t"([^"]+)",\n\t\t\t(\[-?\d+,-?\d+,-?\d+,"[^"]*","[^"]*"\])\n\t\t\](,?)/g, '\n\t\t["$1",$2]$3');
+    await fsp.writeFile(stationPath, oneLinerCoords, 'utf8');
+    if (results.length > 0) logger(true, 'INFO', process.argv[2], `Check 掃描完成，寫入 ${stationPath}，新增 ${results.length} 筆`);
+}
+async function cmd_say(task) {
+    let text = task.content.slice(1).join(' ')
+    if (task.source == 'minecraft-dm') logger(true, 'INFO', process.argv[2], `轉發 ${task.minecraftUser} 消息: ${text}`)
+    else if (task.source == 'console') logger(true, 'INFO', process.argv[2], `轉發消息: ${text}`)
+    bot.chat(text)
+    //console.log(text)
+}
+async function cmd_warp(task) {
+    let wpTarget = task.content[1] ? task.content[1] : ' ';
+    console.log(wpTarget)
+    await mcFallout.warp(bot, wpTarget)
+}
+async function cmd_tpc(task) {
+    let landOwner = task.content[1] ? task.content[1] : ' ';
+    let index = task.content[2] ? parseInt(task.content[2]) : 1;
+    await mcFallout.tpc(bot, landOwner, index)
+}
+async function cmd_findPlayer(task) {
+    if (task.content.length < 2) taskreply(task, "Invaild Args Length", "Invaild Args Length", "Invaild Args Length")
+    let ps = await mcFallout.getPlayerServer(bot, task.content.slice(1));
+    //console.log(task)
+    //console.log(ps)
+    for (p_index in ps) {
+        // console.log(p_index)
+        if (ps[p_index] != -1) {
+            taskreply(task, `Found ${p_index} At ${ps[p_index]}`, `Found ${p_index} At ${ps[p_index]}`, `Found ${p_index} At ${ps[p_index]}`)
+        } else {
+            taskreply(task, `Player ${p_index} Not Found`, `Player ${p_index} Not Found`, `Player ${p_index} Not Found`)
+        }
+        await sleep(1000)
+    }
+    // if (ps != -1) {
+    //     taskreply(task, `Found ${task.content[1]} At ${ps}`, `Found ${task.content[1]} At ${ps}`, `Found ${task.content[1]} At ${ps}`)
+    // } else taskreply(task, `Player ${task.content[1]} Not Found`, `Player ${task.content[1]} Not Found`, `Player ${task.content[1]} Not Found`)
+}
+async function cmd_getTopRaidServers(task) {
+    try { bot.closeWindow(bot.currentWindow) } catch (err) { }
+    let fail = false;
+    let tgPlayerList = []
+    let tgEmerald = []
+    try {
+        await new Promise(async (res, rej) => {
+            const timeout = setTimeout(() => {
+                fail = true;
+                rej()
+            }, 15_000)
+            bot.chat(`/stats 綠寶石合成次數`)
+            console.log("等待開啟統計")
+            await once(bot, 'windowOpen')
+            if (!fail) {
+                await sleep(50)
+                let wd = bot.currentWindow
+                // console.log(wd)
+                // console.log(wd.title)
+                if (!wd.title.includes("綠寶石")) {
+                    rej("錯誤menu")
+                }
+                let tt = Date.now()
+                while (wd.slots[9] == null) {
+                    if (Date.now() - tt > 10000) {
+                        rej(" 綠寶石 timeout")
+                    }
+                    await sleep(50)
+                }
+                //await sleep(3000)
+                for (slot of wd.slots) {
+                    if (!slot) continue
+                    if (slot.slot < 9) continue
+                    //console.log(slot)
+                    if (slot.name == 'player_head') {
+                        //console.log(slot.nbt.value.display.value.Lore.value.value)
+                        let nameJson = JSON.parse(slot?.nbt?.value?.display?.value?.Name?.value)
+                        let pname = nameJson.extra.filter(item => item.color === "white" && item.text.trim().length > 0).map(item => item.text.trim())[0];
+                        tgPlayerList.push(pname)
+                        let em_match = slot?.nbt?.value?.display?.value?.Lore?.value?.value[0].match(/"text":"(\d+) "/g);
+                        // console.log(em_match)
+                        if (em_match) {
+                            var number = parseInt(em_match[1].match(/"text":"(\d+) "/)[1], 10);
+                            tgEmerald.push(number)
+                            //console.log(number);  // logs: 988847
+                        } else {
+                            tgEmerald.push(-1)
+                            //console.log(-1)
+                        }
+                        //console.log(pname)
+                    }
+                }
+                res();
+            } else {
+                console.log("統計 開啟失敗")
+                rej("統計 開啟失敗")
+            }
+        })
+    } catch (e) {
+        fail = true
+        console.log(e)
+        //console.log("傳送失敗")
+    }
+    if (!fail && tgPlayerList.length > 0) {
+        let playerServer_Result = await mcFallout.getPlayerServer(bot, tgPlayerList);
+        for (idx in tgPlayerList) {
+            let server = "-";
+            if (playerServer_Result[tgPlayerList[idx]] == -1) {
+
+            } else if (playerServer_Result[tgPlayerList[idx]].startsWith('server')) {
+                server = playerServer_Result[tgPlayerList[idx]].slice(6)
+            }
+            //  playerServer_Result[tgPlayerList[idx]].toString().padStart(8)
+            console.log(`${(parseInt(idx) + 1).toString().padEnd(2)} ${tgPlayerList[idx].padEnd(16)} ${server.padStart(3)} ${tgEmerald[idx].toString().padStart(8)}`)
+        }
+    }
+    try { bot.closeWindow(bot.currentWindow) } catch (err) { }
+    //  /stats 綠寶石拾起
+}
+async function cmd_click(task) {
+    let id = parseInt(task.content[1]);
+    console.log(id)
+    await bot.simpleClick.leftMouse(id)
+}
+async function cmd_interact(task) {
+    let x = parseInt(task.content[1]);
+    let y = parseInt(task.content[2]);
+    let z = parseInt(task.content[3]);
+    let p = new Vec3(x, y, z)
+    console.log(p)
+    bot._client.write('block_place', {
+        location: p,
+        direction: 1,
+        hand: 0,
+        cursorX: 0.5,
+        cursorY: 0.5,
+        cursorZ: 0.5,
+        insideBlock: false
+    })
+}
+async function taskreply(task, mc_msg, console_msg, discord_msg) {
+    switch (task.source) {
+        case 'minecraft-dm':
+            bot.chat(`/m ${task.minecraftUser} ${mc_msg}`);
+            break;
+        case 'console':
+            console.log(console_msg)
+            break;
+        case 'discord':
+            console.log(`Discord Reply not implemented ${discord_msg}`);
+            break;
+        default:
+            break;
+    }
+}
+async function notImplemented(task) {
+    taskreply(task, "Not Implemented", "Not Implemented", "Not Implemented")
+}
+async function readConfig(file) {
+    var raw_file = await fsp.readFile(file);
+    var com_file = await JSON.parse(raw_file);
+    return com_file;
+}
+module.exports = basicCommand

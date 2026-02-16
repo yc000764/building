@@ -1,0 +1,13 @@
+config.json
+testlog.txt
+node_modules/
+.vscode/
+dc-js/
+mc-js/
+logs/
+test/
+raid/
+config/
+package-lock.json
+config.toml
+profile.json
